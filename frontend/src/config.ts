@@ -13,7 +13,7 @@ export const config = {
     accept: '.txt,.md,.markdown,text/plain,text/markdown',
   },
   history: { pageSize: 20 },
-  /** Search settings a reader can save. Bounds match `SearchOptions` in backend/src/claimtrace/api/schemas.py; defaults match settings.py. */
+  /** Search settings accepted by the account API. */
   search: {
     noteMaxLength: 500,
     sourcesPerClaim: { min: 1, max: 8, serverDefault: 5 },

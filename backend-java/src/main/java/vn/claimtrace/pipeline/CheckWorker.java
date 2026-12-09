@@ -77,9 +77,9 @@ class CheckWorker {
             claims = answeredClaims(job);
         } else {
             String input = input(job);
-            claims = extract(job, "extraction", "extract", providers.extractionModel(job.access()), inputTag("input", input));
+            claims = extract(job, "extraction", "extract", providers.extractionModel(job.access()), Providers.tagged("input", input));
             if (claims.isEmpty() && input.length() <= 300 && job.progress().get(job.progress().size() - 1).path("inputCategory").isNull()) {
-                claims = extract(job, "question", "question", job.researchModel(), inputTag("input", input));
+                claims = extract(job, "question", "question", job.researchModel(), Providers.tagged("input", input));
             }
             if (!claims.isEmpty()) {
                 boolean choose = claims.size() > 1 && ("url".equals(job.type()) || !job.files().isEmpty() || input.length() > 300);
@@ -219,9 +219,9 @@ class CheckWorker {
     private List<JsonNode> questions(CheckStore.Job job, String input, List<JsonNode> claims) {
         var task = modelTask(job, "review", "reviewing", job.researchModel(), null);
         store.live(job, "extracting");
-        StringBuilder prompt = new StringBuilder(inputTag("input", ApiInput.truncate(input, 6000), " type=\"source\""));
+        StringBuilder prompt = new StringBuilder(Providers.tagged("input", ApiInput.truncate(input, 6000), " type=\"source\""));
         for (int i = 0; i < claims.size(); i++) {
-            prompt.append("\n\n").append(inputTag("input", claims.get(i).path("text").asString(),
+            prompt.append("\n\n").append(Providers.tagged("input", claims.get(i).path("text").asString(),
                 " type=\"claim\" position=\"" + (i + 1) + "\""));
         }
         var questions = new TreeMap<Integer, JsonNode>();
@@ -277,7 +277,7 @@ class CheckWorker {
 
     private JsonNode clarify(CheckStore.Job job, int position, String claim, String question, String answer) {
         var rewritten = extract(job, "claim-" + position + ":clarify", "extract", providers.extractionModel(job.access()),
-            inputTag("input", claim) + "\n\n" + inputTag("clarification", "Question: " + question + "\nReader's answer: " + answer));
+            Providers.tagged("input", claim) + "\n\n" + Providers.tagged("clarification", "Question: " + question + "\nReader's answer: " + answer));
         if (rewritten.isEmpty()) {
             throw new IllegalArgumentException("Model returned no clarified claim.");
         }
@@ -286,10 +286,10 @@ class CheckWorker {
 
     private CheckStore.Result judge(CheckStore.Job job, int position, JsonNode claim, List<Providers.Page> pages)
         throws InterruptedException {
-        StringBuilder prompt = new StringBuilder(inputTag("input", claim.path("text").asString()));
+        StringBuilder prompt = new StringBuilder(Providers.tagged("input", claim.path("text").asString()));
         var period = claim.path("event_date").asString(claim.path("time_context").asString(""));
         if (!period.isBlank()) {
-            prompt.append("\n\n").append(inputTag("period", period));
+            prompt.append("\n\n").append(Providers.tagged("period", period));
         }
         var passages = new HashMap<String, String>();
         for (int i = 0; i < pages.size(); i++) {
@@ -297,7 +297,7 @@ class CheckWorker {
             var page = pages.get(i);
             String passage = ApiInput.truncate(page.text(), 6200);
             passages.put(id, passage);
-            prompt.append("\n\n").append(inputTag("passage", page.title() + "\nPublished: " + (page.publishedAt() == null ? "unknown" : page.publishedAt()) + "\n" + passage, " evidence_id=\"" + id + "\""));
+            prompt.append("\n\n").append(Providers.tagged("passage", page.title() + "\nPublished: " + (page.publishedAt() == null ? "unknown" : page.publishedAt()) + "\n" + passage, " evidence_id=\"" + id + "\""));
         }
 
         var judges = json.createArrayNode();
@@ -425,13 +425,5 @@ class CheckWorker {
 
     private static String now() {
         return CheckStore.utc(OffsetDateTime.now(ZoneOffset.UTC));
-    }
-
-    private static String inputTag(String tag, String data) {
-        return inputTag(tag, data, "");
-    }
-
-    private static String inputTag(String tag, String data, String attributes) {
-        return "<" + tag + attributes + ">\n" + data.replace("</" + tag, "< /" + tag) + "\n</" + tag + ">";
     }
 }

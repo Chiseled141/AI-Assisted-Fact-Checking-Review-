@@ -1,4 +1,4 @@
-// Sizes and colors for each chart and map. Data rules are in backend/src/claimtrace/config/settings.py.
+// Display sizes and colors for saved charts and maps.
 
 export const priceChart = { height: 400 };
 

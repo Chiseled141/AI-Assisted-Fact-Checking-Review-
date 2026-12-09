@@ -1,4 +1,4 @@
-// Frontend contract for the FastAPI backend.
+// Request and response contracts for the checks API.
 
 import type {
   AssessmentRevision,
@@ -17,7 +17,7 @@ import type {
   SubmittedFile,
 } from '../types/models';
 
-export interface PublishCorrectionResult {
+interface PublishCorrectionResult {
   claim: Claim;
   revision: AssessmentRevision;
 }

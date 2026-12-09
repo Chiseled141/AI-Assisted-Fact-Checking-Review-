@@ -27,7 +27,7 @@ async function request<T>(path: string, init?: RequestInit, redirectOnUnauthoriz
     .catch(() => undefined);
   if (response.status === 404) throw new NotFoundError();
   if (response.status === 409) throw new VersionConflictError(detail.expectedVersion, detail.currentVersion);
-  // 422 from our own checks has a sentence. From request parsing it has a list, which is no use to a reader.
+  // Display validation messages supplied as text by the API.
   if (typeof detail === 'string' && [422, 429, 503].includes(response.status)) {
     throw new ValidationError(t(detail));
   }

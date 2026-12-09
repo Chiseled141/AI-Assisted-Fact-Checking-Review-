@@ -28,12 +28,16 @@ class Research {
         var initial = otherSources(providers.search(query, job.options(), job.language()), submitted);
         var found = new LinkedHashMap<String, Providers.Page>();
         initial.forEach(page -> found.put(page.url(), page));
-        String prompt = CheckChat.input("input", claim.path("text").asString()) + CheckChat.input("suggested_query", query)
-            + CheckChat.input("period", claim.path("event_date").asString(claim.path("time_context").asString("")))
-            + CheckChat.input("results", describe(initial).toString());
+        var blocks = new ArrayList<>(List.of(
+            Providers.tagged("input", claim.path("text").asString()),
+            Providers.tagged("suggested_query", query),
+            Providers.tagged("period", claim.path("event_date").asString(claim.path("time_context").asString(""))),
+            Providers.tagged("results", describe(initial).toString())
+        ));
         if (job.instructions() != null && !job.instructions().isBlank()) {
-            prompt += CheckChat.input("reader_guidance", job.instructions());
+            blocks.add(Providers.tagged("reader_guidance", job.instructions()));
         }
+        String prompt = String.join("\n\n", blocks) + "\n\n";
         int budget = Math.clamp(job.options().path("searches_per_claim").asInt(5), 1, 5) - 1;
         try {
             var result = providers.complete(job.access(), job.researchModel(), true, "research", prompt, args -> {

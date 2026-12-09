@@ -15,7 +15,7 @@ const tone: Record<Outcome, { fill: string; text: string }> = {
   unavailable: { fill: 'bg-ink-faint/45', text: 'text-ink-muted' },
 };
 
-export function claimOutcome(claim: Claim): Outcome {
+function claimOutcome(claim: Claim): Outcome {
   if (claim.status !== 'assessed' || !claim.current) return 'unavailable';
   return judgesDisagree(claim.current.judges) ? 'disagreement' : claim.current.verdict;
 }

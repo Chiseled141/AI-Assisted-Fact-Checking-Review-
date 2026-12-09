@@ -50,13 +50,12 @@ class VerifiedCharts {
     record ChartReply(ObjectNode chart, String model) {}
 
     ChartReply build(Kind kind, CheckStore.Job job, JsonNode claim, List<Providers.Page> pages) {
-        var prompt = new StringBuilder(CheckChat.input("input", claim.path("text").asString()));
+        var prompt = new StringBuilder(Providers.tagged("input", claim.path("text").asString())).append("\n\n");
         var read = new java.util.ArrayList<String>();
         for (int i = 0; i < pages.size(); i++) {
             String passage = ApiInput.truncate(pages.get(i).text(), 9500);
             read.add(passage);
-            prompt.append("<passage evidence_id=\"E").append(i + 1).append("\">\n")
-                .append(passage.replace("</passage", "< /passage")).append("\n</passage>\n\n");
+            prompt.append(Providers.tagged("passage", passage, " evidence_id=\"E" + (i + 1) + "\"")).append("\n\n");
         }
         var reply = providers.complete(job.access(), job.researchModel(), true, kind.column, prompt.toString());
         var report = reply.body().path(kind.responseKey);

@@ -54,21 +54,21 @@ class CheckApi {
         String title;
         if ("url".equals(type)) {
             if (url.length() > 2048 || Providers.webHost(url) == null) {
-                throw invalid("Enter a valid link.");
+                throw ApiInput.invalid("Enter a valid link.");
             }
             title = ApiInput.truncate(url.replaceFirst("^https?://", ""), 120);
         } else if ("text".equals(type)) {
             if (text.isEmpty() && files.isEmpty()) {
-                throw invalid("Enter some text or attach a file.");
+                throw ApiInput.invalid("Enter some text or attach a file.");
             }
             if (!ApiInput.truncate(body.path("text").asString(""), 5000).equals(body.path("text").asString(""))) {
-                throw invalid("Text can be at most 5000 characters.");
+                throw ApiInput.invalid("Text can be at most 5000 characters.");
             }
             String singleLine = String.join(" ", PassageText.words(text));
             title = singleLine.isEmpty() ? String.join(", ", files.valueStream().map(file -> file.path("name").asString()).toList())
                 : ApiInput.truncate(singleLine, 80).equals(singleLine) ? singleLine : ApiInput.truncate(singleLine, 77) + "…";
         } else {
-            throw invalid("Choose text or URL as the input type.");
+            throw ApiInput.invalid("Choose text or URL as the input type.");
         }
 
         var judgeNode = body.path("judgeIds");
@@ -96,10 +96,6 @@ class CheckApi {
     ResponseEntity<Map<String, Boolean>> stop(@PathVariable String id, HttpServletRequest request) {
         store.stop(id, auth.requireUser(request));
         return ResponseEntity.accepted().body(Map.of("ok", true));
-    }
-
-    static ApiProblem invalid(String reason) {
-        return new ApiProblem(HttpStatus.UNPROCESSABLE_CONTENT, reason);
     }
 
 }

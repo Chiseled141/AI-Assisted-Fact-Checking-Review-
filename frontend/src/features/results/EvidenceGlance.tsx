@@ -55,7 +55,7 @@ const MODEL_SHARE = 0.6;
  * as fully confident). Two fifths come from the sources: supporting minus contradicting, weighted by rating,
  * over all sources. It is arithmetic on what the check saved, so no model is asked for a score.
  */
-export function accuracyScore(revision: AssessmentRevision, items: EvidenceSnapshot[]): number {
+function accuracyScore(revision: AssessmentRevision, items: EvidenceSnapshot[]): number {
   const verdicts = revision.judges?.length ? revision.judges : [{ verdict: revision.verdict, confidence: 1 }];
   const models = verdicts.reduce((sum, { verdict, confidence }) => sum + 50 + verdictPull[verdict] * confidence, 0) / verdicts.length;
   const weight = (item: EvidenceSnapshot) => ratingWeight[findSource(item.url)?.trust ?? 'unrated'];

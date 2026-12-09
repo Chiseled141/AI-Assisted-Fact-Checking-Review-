@@ -69,7 +69,7 @@ class InputSuggestions {
             String text = ApiInput.truncate(input.toString().strip(), 5000);
             var suggestions = json.createArrayNode();
             if (!text.isEmpty()) {
-                var result = providers.complete(access, providers.extractionModel(access), true, "input_suggestions", CheckChat.input("input", text));
+                var result = providers.complete(access, providers.extractionModel(access), true, "input_suggestions", Providers.tagged("input", text) + "\n\n");
                 var seen = new HashSet<String>();
                 seen.add(normalize(text).toLowerCase(Locale.ROOT));
                 for (var item : result.body().path("suggestions")) {

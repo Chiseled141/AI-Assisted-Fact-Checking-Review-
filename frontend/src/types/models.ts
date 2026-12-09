@@ -1,5 +1,5 @@
 // Domain models shared by the UI and the service layer.
-// The FastAPI backend returns the same field names.
+// Field names match the Spring Boot API.
 
 export type InputType = 'text' | 'url';
 
@@ -12,7 +12,7 @@ export type Verdict = 'supported' | 'contradicted' | 'insufficient_evidence' | '
  * `assessed` claims have at least one revision with a verdict.
  * `unavailable` means the evidence provider failed, so no verdict exists.
  */
-export type ClaimStatus = 'assessed' | 'unavailable';
+type ClaimStatus = 'assessed' | 'unavailable';
 
 export type EvidenceRelation = 'supporting' | 'contradicting' | 'contextual';
 
@@ -39,7 +39,7 @@ export interface SubmittedFile {
   text: string;
 }
 
-export interface CheckedArticle {
+interface CheckedArticle {
   title: string;
   publisher?: string;
   /** YYYY-MM-DD */
@@ -144,7 +144,7 @@ export interface Attachment {
 export type MarketAsset = 'bitcoin' | 'ethereum' | 'gold' | 'silver' | 'oil' | 'usd_vnd' | 'sjc_gold';
 
 /** A date worth marking on a price chart, taken from the checked text. */
-export interface PriceEvent {
+interface PriceEvent {
   /** YYYY-MM-DD */
   date: string;
   title: string;
@@ -152,7 +152,7 @@ export interface PriceEvent {
 }
 
 /** The news article behind one price on an SJC chart. */
-export interface PriceReport {
+interface PriceReport {
   /** YYYY-MM-DD */
   date: string;
   publisher: string;
@@ -404,7 +404,7 @@ export interface Claim {
   rephrasedFrom?: string | null;
 }
 
-export type ModelTranslations = Partial<Record<'en' | 'vi', string>>;
+type ModelTranslations = Partial<Record<'en' | 'vi', string>>;
 
 /**
  * One call the check has really made, with its status and finished public explanation.
@@ -443,7 +443,7 @@ export interface TaskProgress {
 }
 
 /** A claim checked before that says the same as what is being typed. Found by text alone, without a model. */
-export interface EarlierClaim {
+interface EarlierClaim {
   checkId: string;
   claimId: string;
   position: number;
@@ -454,7 +454,7 @@ export interface EarlierClaim {
 }
 
 /** The newest finished check of the same link. */
-export interface EarlierLink {
+interface EarlierLink {
   checkId: string;
   title: string;
   claimCount: number;

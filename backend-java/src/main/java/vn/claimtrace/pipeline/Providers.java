@@ -373,6 +373,14 @@ public class Providers {
         return result;
     }
 
+    static String tagged(String tag, String value) {
+        return tagged(tag, value, "");
+    }
+
+    static String tagged(String tag, String value, String attributes) {
+        return "<" + tag + attributes + ">\n" + value.replace("</" + tag, "< /" + tag) + "\n</" + tag + ">";
+    }
+
     static String webHost(String url) {
         try {
             var uri = URI.create(url);

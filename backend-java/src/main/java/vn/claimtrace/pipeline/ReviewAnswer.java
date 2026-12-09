@@ -13,7 +13,7 @@ final class ReviewAnswer {
 
     static ObjectNode validate(JsonNode review, JsonNode input, JsonMapper json) {
         if (!input.isObject()) {
-            throw CheckApi.invalid("Enter a valid answer.");
+            throw ApiInput.invalid("Enter a valid answer.");
         }
         var result = json.createObjectNode();
         boolean choose = review.path("choose").asBoolean();
@@ -24,17 +24,17 @@ final class ReviewAnswer {
             selected.add(single.asInt());
             result.set("claim", single);
         } else if (!single.isMissingNode() && !single.isNull()) {
-            throw CheckApi.invalid("That claim is no longer available.");
+            throw ApiInput.invalid("That claim is no longer available.");
         }
 
         var selection = input.path("selectedClaims");
         if (!selection.isMissingNode() && !selection.isNull()) {
             if (!choose || !selected.isEmpty() || !selection.isArray() || selection.isEmpty()) {
-                throw CheckApi.invalid("That claim is no longer available.");
+                throw ApiInput.invalid("That claim is no longer available.");
             }
             for (var value : selection) {
                 if (!value.isIntegralNumber() || value.asInt() < 1 || value.asInt() > count || !selected.add(value.asInt())) {
-                    throw CheckApi.invalid("That claim is no longer available.");
+                    throw ApiInput.invalid("That claim is no longer available.");
                 }
             }
             result.set("selected_claims", json.valueToTree(selected.stream().sorted().toList()));
@@ -42,14 +42,14 @@ final class ReviewAnswer {
 
         var answers = input.path("answers");
         if ((!answers.isMissingNode() && !answers.isArray()) || answers.size() > 5) {
-            throw CheckApi.invalid("That question is no longer available.");
+            throw ApiInput.invalid("That question is no longer available.");
         }
         var typed = input.path("typedClaim");
         if (!typed.isMissingNode() && !typed.isNull()) {
             String text = typed.asString("").strip();
             if (!typed.isString() || !choose || text.isEmpty() || !selected.isEmpty() || !answers.isEmpty()
                 || !ApiInput.truncate(text, 300).equals(text)) {
-                throw CheckApi.invalid("That claim is no longer available.");
+                throw ApiInput.invalid("That claim is no longer available.");
             }
             result.put("typed_claim", text);
         }
@@ -63,11 +63,11 @@ final class ReviewAnswer {
             if (!value.path("claim").isIntegralNumber() || !asked.remove(position)
                 || (!selected.isEmpty() && !selected.contains(position))
                 || (!reply.isString() && !reply.isNull() && !reply.isMissingNode())) {
-                throw CheckApi.invalid("That question is no longer available.");
+                throw ApiInput.invalid("That question is no longer available.");
             }
             String text = reply.asString("").strip();
             if (!ApiInput.truncate(text, 300).equals(text)) {
-                throw CheckApi.invalid("That question is no longer available.");
+                throw ApiInput.invalid("That question is no longer available.");
             }
             replies.addObject().put("claim", position).put("answer", text.isEmpty() ? null : text);
         }

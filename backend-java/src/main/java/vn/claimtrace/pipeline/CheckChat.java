@@ -253,8 +253,8 @@ class CheckChat {
             + "\nAdditional sources: " + message.path("sources");
     }
 
-    static String input(String tag, String value) {
-        return "<" + tag + ">\n" + value.replace("</" + tag, "< /" + tag) + "\n</" + tag + ">\n\n";
+    private static String input(String tag, String value) {
+        return Providers.tagged(tag, value) + "\n\n";
     }
 
     @Service

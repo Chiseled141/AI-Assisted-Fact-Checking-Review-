@@ -57,7 +57,7 @@ class CheckStore {
         }
         if (judges.size() != 2 || new java.util.HashSet<>(judges).size() != 2
             || judges.stream().anyMatch(id -> providers.judge(access, id) == null)) {
-            throw CheckApi.invalid("Pick exactly 2 different judges.");
+            throw ApiInput.invalid("Pick exactly 2 different judges.");
         }
         if (hourlyLimit > 0 && db.sql("""
             select count(*) from checks where user_id = :user and created_at > now() - interval '1 hour'
@@ -108,10 +108,11 @@ class CheckStore {
             returning ch.*, u.preferred_source_language
             """).query((row, index) -> {
                 var progress = tree(row, "progress");
+                var options = tree(row, "search_options");
                 return new Job(row.getString("id"), providers.access(row.getString("user_id"), tree(row, "api_provider")), row.getString("input_type"), row.getString("input_text"),
                     row.getString("input_url"), tree(row, "files"), tree(row, "judge_ids").valueStream().map(JsonNode::asString).toList(),
-                    row.getString("search_model"), tree(row, "search_options"), row.getString("search_instructions"),
-                    tree(row, "search_options").path("preferred_source_language").asString(row.getString("preferred_source_language")),
+                    row.getString("search_model"), options, row.getString("search_instructions"),
+                    options.path("preferred_source_language").asString(row.getString("preferred_source_language")),
                     tree(row, "review"), progress instanceof ArrayNode a ? a : json.createArrayNode());
             }).optional().orElse(null);
     }
@@ -271,7 +272,7 @@ class CheckStore {
     void resume(String check, String user, JsonNode body) {
         var owned = owned(check, user, true);
         if (!"awaiting_input".equals(owned.status()) || !(owned.review() instanceof ObjectNode review)) {
-            throw CheckApi.invalid("This check is no longer waiting for an answer.");
+            throw ApiInput.invalid("This check is no longer waiting for an answer.");
         }
         review.set("answer", ReviewAnswer.validate(review, body, json));
         db.sql("""
