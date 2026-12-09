@@ -16,7 +16,7 @@ import vn.claimtrace.api.ApiProblem;
 
 @Service
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-class HistoryService {
+public class HistoryService {
     private static final String CHECK_COLUMNS = """
         ch.id, ch.title, ch.input_type, ch.input_text, ch.input_url, ch.files, ch.article,
         ch.status, ch.created_at, ch.updated_at, ch.error_message, ch.judge_ids, ch.api_provider,
@@ -89,7 +89,7 @@ class HistoryService {
         return new CheckPage(items, page, pageSize, total, totalPages);
     }
 
-    ObjectNode detail(String userId, String checkId) {
+    public ObjectNode detail(String userId, String checkId) {
         var detail = db.sql("select " + CHECK_COLUMNS + """
             , ch.input_suggestions, ch.review
             from checks ch where ch.id = :check and ch.user_id = :user

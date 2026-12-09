@@ -22,25 +22,34 @@ public class SessionAuthenticator {
     }
 
     public String requireUser(HttpServletRequest request) {
+        String user = optionalUser(request);
+        if (user == null) {
+            throw ApiProblem.unauthorized();
+        }
+        return user;
+    }
+
+    public String optionalUser(HttpServletRequest request) {
+        String token = token(request);
+        return token == null ? null : db.sql("""
+            select user_id from user_sessions
+            where token_hash = :hash and expires_at > current_timestamp
+            """).param("hash", hashToken(token)).query(String.class).optional().orElse(null);
+    }
+
+    public String token(HttpServletRequest request) {
         Cookie[] cookies = request.getCookies();
         if (cookies != null) {
             for (Cookie cookie : cookies) {
                 if (cookieName.equals(cookie.getName()) && !cookie.getValue().isEmpty()) {
-                    return db.sql("""
-                        select user_id from user_sessions
-                        where token_hash = :hash and expires_at > current_timestamp
-                        """)
-                        .param("hash", hashToken(cookie.getValue()))
-                        .query(String.class)
-                        .optional()
-                        .orElseThrow(ApiProblem::unauthorized);
+                    return cookie.getValue();
                 }
             }
         }
-        throw ApiProblem.unauthorized();
+        return null;
     }
 
-    private static String hashToken(String token) {
+    public static String hashToken(String token) {
         try {
             byte[] hash = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(hash);

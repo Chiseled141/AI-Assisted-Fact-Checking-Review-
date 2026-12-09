@@ -1,52 +1,43 @@
 # ClaimTrace on Spring Boot
 
-Java 21 and Spring Boot serve the existing React API on port 8000. Spring accepts new checks, queues them in PostgreSQL, and runs the worker. Text, file and URL inputs go through claim extraction, clarification when needed, Tavily evidence lookup, and assessment by two OpenRouter models. Java verifies that each quote occurs in both the passage sent to the judge and the saved source. It then saves the claim, evidence and verdicts together.
+Java 21 and Spring Boot serve all of the React API on port 8000. Spring manages user sessions, runs checks, answers follow-up questions and publishes corrections using PostgreSQL. Flyway creates the schema on an empty database and adopts an existing ClaimTrace PostgreSQL database at the Alembic schema shipped with the FastAPI branch.
 
-Spring also serves check history, check details, saved evidence, verdict revisions, statistics and the controls for reviewing or stopping Java checks. FastAPI on port 8001 handles login and session creation, correction writes, follow-ups and other API routes during migration. Both backends use the same session cookie and database.
+## Run locally
 
-Java currently uses server-configured OpenRouter models and Tavily search. The port covers the core assessment flow. Data charts, custom provider credentials and the full Python research workflow are pending.
+Create a PostgreSQL database and login role. Spring defaults to database `claimtrace` at `jdbc:postgresql://localhost:5432/claimtrace` with username `claimtrace`. Set `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD` for a different connection.
 
-## Running locally
+Export `OPENROUTER_API_KEY` and `TAVILY_API_KEY` in the shell running Spring. Custom model credentials can be entered in Settings after signing in. The endpoint must offer public HTTPS, Chat Completions and function calling. The per-account key is kept in the Java process for up to 30 days. The database holds only its endpoint and model settings.
 
-Start PostgreSQL and run FastAPI from `backend/`. Startup applies the Alembic migrations, including the fields used by the Java worker. See the [main README](../README.md#getting-started) for database setup.
-
-```bash
-uv sync --locked
-uv run uvicorn claimtrace.main:app --app-dir src --host 127.0.0.1 --port 8001
-```
-
-Export `OPENROUTER_API_KEY` and `TAVILY_API_KEY` in the shell where you run Spring. With Java 21 and Maven, start it from the repository root.
+Start the backend from the repository root with Java 21 and Maven.
 
 ```bash
 mvn -f backend-java/pom.xml spring-boot:run
 ```
 
-Use the same PostgreSQL database for both processes. Spring defaults to `jdbc:postgresql://localhost:5432/claimtrace` as user `claimtrace`. Set `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD` if FastAPI's `DATABASE_URL` points elsewhere. Export the same `SESSION_COOKIE_NAME` for both processes if you customized it. Use `CLAIMTRACE_FASTAPI_URL` when FastAPI listens on a different port.
+Run `npm ci` followed by `npm run dev` in `frontend/`. Open http://localhost:5173. The existing Vite proxy routes `/api` to Spring Boot.
 
-Run `npm run dev` from `frontend/` and open http://localhost:5173. Vite forwards `/api` to Spring Boot.
+Use `SESSION_COOKIE_NAME` to match a custom cookie name on an existing database. Set `SESSION_COOKIE_SECURE=true` when serving the API over HTTPS. The server binds to loopback by default.
+
+## Existing data
+
+Flyway preserves existing users, Argon2id hashes, active sessions, checks, judgments, messages, and saved charts. It adopts the latest Python schema and records its own migration history. Plan the cutover with the Python service stopped so the Java API owns check and correction writes. Interrupted Python checks are marked failed. Checks saved while awaiting input can resume in Java.
+
+Java currently creates location maps and verified pie and bar charts. New price, country statistics, election, seat, population, route, incident, and match visualizations still need their Java implementations. The Python reference remains available for the evaluation script and compatibility tests.
 
 ## Testing against PostgreSQL
 
-Use a **disposable PostgreSQL database** because the test fixtures recreate the schema. The pipeline test starts its own Spring process with fake HTTP providers and an unavailable FastAPI upstream. It verifies verdict storage, rejection of unverifiable quotations, review, URL input and stop handling.
+The tests start Spring Boot with fake HTTP providers. The standalone suite covers accounts, retrieval and assessment, exact-quote validation, follow-up citations, and parallel corrections. The compatibility suite rebuilds the older schema with its Python fixture and verifies that Spring adopts and reads it.
 
-From the repository root, build the executable jar with Java 21.
+Build the jar from the repository root.
 
 ```bash
-mvn -f backend-java/pom.xml package
+mvn -f backend-java/pom.xml clean package
 ```
 
-Then run the pipeline test from `backend/`.
+Create a **disposable PostgreSQL database** and run the tests from `backend/`.
 
 ```bash
 TEST_DATABASE_URL=postgresql+psycopg://claimtrace@localhost:5432/claimtrace_contract \
 CLAIMTRACE_SPRING_JAR=../backend-java/target/claimtrace-0.1.0-SNAPSHOT.jar \
-uv run --locked pytest -q tests/api/test_spring_pipeline.py
-```
-
-For the HTTP contract comparison, start both backends against that same disposable database first. The fixture seeds checks through the Python implementation and compares how the two backends read them.
-
-```bash
-TEST_DATABASE_URL=postgresql+psycopg://claimtrace@localhost:5432/claimtrace_contract \
-CLAIMTRACE_SPRING_URL=http://localhost:8000 \
-uv run --locked pytest -q tests/api/test_spring_contract.py
+uv run --locked pytest -q tests/api/test_spring_pipeline.py tests/api/test_spring_contract.py
 ```

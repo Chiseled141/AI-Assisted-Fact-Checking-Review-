@@ -36,6 +36,32 @@
             <artifactId>jsoup</artifactId>
             <version>1.24.1</version>
         </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-crypto</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcprov-jdk18on</artifactId>
+            <version>1.84</version>
+        </dependency>
+        <dependency>
+            <groupId>com.twelvemonkeys.imageio</groupId>
+            <artifactId>imageio-webp</artifactId>
+            <version>3.13.1</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.httpcomponents.client5</groupId>
+            <artifactId>httpclient5</artifactId>
+        </dependency>
     </dependencies>
 
     <build>
@@ -48,6 +74,8 @@
                 <includes>
                     <include>judges.json</include>
                     <include>source_ratings.json</include>
+                    <include>chart_sources.json</include>
+                    <include>map_places.json</include>
                 </includes>
             </resource>
             <resource>
@@ -60,6 +88,12 @@
                     <include>review.md</include>
                     <include>question.md</include>
                     <include>judge.md</include>
+                    <include>research.md</include>
+                    <include>charts/chart_rules.md</include>
+                    <include>charts/pie_chart.md</include>
+                    <include>charts/bar_chart.md</include>
+                    <include>followup.md</include>
+                    <include>input_suggestions.md</include>
                 </includes>
             </resource>
         </resources>

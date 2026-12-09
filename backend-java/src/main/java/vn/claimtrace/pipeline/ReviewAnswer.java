@@ -3,6 +3,7 @@ package vn.claimtrace.pipeline;
 import java.util.HashSet;
 import java.util.Set;
 
+import vn.claimtrace.api.ApiInput;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -47,7 +48,7 @@ final class ReviewAnswer {
         if (!typed.isMissingNode() && !typed.isNull()) {
             String text = typed.asString("").strip();
             if (!typed.isString() || !choose || text.isEmpty() || !selected.isEmpty() || !answers.isEmpty()
-                || !Providers.truncate(text, 300).equals(text)) {
+                || !ApiInput.truncate(text, 300).equals(text)) {
                 throw CheckApi.invalid("That claim is no longer available.");
             }
             result.put("typed_claim", text);
@@ -65,7 +66,7 @@ final class ReviewAnswer {
                 throw CheckApi.invalid("That question is no longer available.");
             }
             String text = reply.asString("").strip();
-            if (!Providers.truncate(text, 300).equals(text)) {
+            if (!ApiInput.truncate(text, 300).equals(text)) {
                 throw CheckApi.invalid("That question is no longer available.");
             }
             replies.addObject().put("claim", position).put("answer", text.isEmpty() ? null : text);
