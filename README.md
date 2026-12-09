@@ -30,6 +30,8 @@ Course project for Advanced Topics in IT, Hanoi University, Fall 2026, Group 12.
 
 ## Getting started
 
+To try the Java 21 service during the migration, follow the [Spring Boot setup](backend-java/README.md).
+
 You need [uv](https://docs.astral.sh/uv/), Node.js and PostgreSQL, plus an OpenRouter API key and a Tavily API key.
 
 ### 1. Set up the database

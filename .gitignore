@@ -22,3 +22,6 @@ dist/
 
 # Cached metadata for the party-logo maintenance script
 frontend/scripts/.party-logo-cache/
+
+# Backend: Maven build output
+/backend-java/target/
