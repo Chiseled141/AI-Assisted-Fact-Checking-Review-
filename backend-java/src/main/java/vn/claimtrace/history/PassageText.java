@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 
 import org.jsoup.parser.Parser;
 
-final class PassageText {
+public final class PassageText {
     private static final int MAX_WORDS = 120;
     private static final int MAX_EXCERPT = 280;
     private static final Pattern LINES = Pattern.compile("\\R|[\\x1c-\\x1e]");
@@ -45,7 +45,7 @@ final class PassageText {
         return EDGE_SPACES.matcher(text).replaceAll("");
     }
 
-    static List<String> words(String text) {
+    public static List<String> words(String text) {
         String stripped = strip(text);
         return stripped.isEmpty() ? List.of() : List.of(SPACES.split(stripped));
     }
@@ -54,7 +54,7 @@ final class PassageText {
         return Arrays.asList(LINES.split(text));
     }
 
-    static String clean(String text) {
+    public static String clean(String text) {
         var observations = text.indexOf("\nObservations\n");
         if (observations >= 0 && text.contains("Permalink/Embed")) {
             var previousLines = lines(text.substring(0, observations));

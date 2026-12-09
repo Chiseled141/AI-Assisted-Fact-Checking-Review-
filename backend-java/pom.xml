@@ -47,6 +47,19 @@
                 <directory>${project.basedir}/../backend/src/claimtrace/config/data</directory>
                 <includes>
                     <include>judges.json</include>
+                    <include>source_ratings.json</include>
+                </includes>
+            </resource>
+            <resource>
+                <directory>${project.basedir}/../backend/src/claimtrace/core/prompts</directory>
+                <targetPath>prompts</targetPath>
+                <includes>
+                    <include>harness.md</include>
+                    <include>guardrails.md</include>
+                    <include>extract.md</include>
+                    <include>review.md</include>
+                    <include>question.md</include>
+                    <include>judge.md</include>
                 </includes>
             </resource>
         </resources>

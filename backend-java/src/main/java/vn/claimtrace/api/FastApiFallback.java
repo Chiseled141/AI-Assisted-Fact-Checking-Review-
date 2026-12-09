@@ -18,7 +18,7 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
 @RestController
-class FastApiFallback {
+public class FastApiFallback {
     private static final List<String> REQUEST_HEADERS = List.of("Accept", "Content-Type", "Cookie");
     private static final List<String> RESPONSE_HEADERS = List.of(
         "Content-Type", "Content-Encoding", "Set-Cookie", "Allow", "Retry-After", "Cache-Control"
@@ -50,7 +50,7 @@ class FastApiFallback {
     }
 
     @RequestMapping({"/api", "/api/**"})
-    void forward(HttpServletRequest incoming, HttpServletResponse outgoing) {
+    public void forward(HttpServletRequest incoming, HttpServletResponse outgoing) {
         String target = origin + incoming.getRequestURI();
         if (incoming.getQueryString() != null) {
             target += "?" + incoming.getQueryString();

@@ -63,6 +63,8 @@ class Check(Base):
     files: Mapped[list | None] = mapped_column(JSON)
     article: Mapped[dict | None] = mapped_column(JSON)
     status: Mapped[str] = mapped_column(String(16), default="queued", index=True)
+    runner: Mapped[str] = mapped_column(String(8), server_default="python")
+    worker_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     error_message: Mapped[str | None] = mapped_column(Text)
     judge_ids: Mapped[list] = mapped_column(JSON)
     search_model: Mapped[str | None] = mapped_column(Text)  # Model resolved when this check was started.

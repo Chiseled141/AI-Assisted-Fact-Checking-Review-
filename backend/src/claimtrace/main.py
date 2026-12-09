@@ -46,7 +46,8 @@ async def lifespan(_: FastAPI):
     # Checks run inside this process, so any still running died with the last one.
     with SessionLocal() as session:
         # A check waiting for the reader has nothing running, and is saved in full, so it can go on waiting.
-        for check in session.scalars(select(Check).where(Check.status.not_in([*FINISHED, "awaiting_input"]))):
+        interrupted = select(Check).where(Check.runner == "python", Check.status.not_in([*FINISHED, "awaiting_input"]))
+        for check in session.scalars(interrupted):
             check.status = "failed"
             check.error_message = RESTARTED
             check.progress = closed_tasks(check.progress, RESTARTED)

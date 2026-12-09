@@ -1,33 +1,49 @@
 # ClaimTrace on Spring Boot
 
-Java 21 and Spring Boot serve the API on port 8000, the target of the existing Vite proxy. The Java service reads check history, check details, saved evidence, verdict revisions and usage statistics from PostgreSQL. It accepts the session cookie issued by FastAPI and scopes reads to the signed-in account.
+Java 21 and Spring Boot serve the existing React API on port 8000. Spring accepts new checks, queues them in PostgreSQL, and runs the worker. Text, file and URL inputs go through claim extraction, clarification when needed, Tavily evidence lookup, and assessment by two OpenRouter models. Java verifies that each quote occurs in both the passage sent to the judge and the saved source. It then saves the claim, evidence and verdicts together.
 
-Spring forwards the remaining API routes to FastAPI on port 8001. FastAPI owns schema migrations, authentication, the AI and search pipeline and correction writes during this phase.
+Spring also serves check history, check details, saved evidence, verdict revisions, statistics and the controls for reviewing or stopping Java checks. FastAPI on port 8001 handles login and session creation, correction writes, follow-ups and other API routes during migration. Both backends use the same session cookie and database.
+
+Java currently uses server-configured OpenRouter models and Tavily search. The port covers the core assessment flow. Data charts, custom provider credentials and the full Python research workflow are pending.
 
 ## Running locally
 
-With PostgreSQL running, start FastAPI from `backend/` first. Its startup applies the Alembic migrations. See the [main README](../README.md#getting-started) for the database and provider settings.
+Start PostgreSQL and run FastAPI from `backend/`. Startup applies the Alembic migrations, including the fields used by the Java worker. See the [main README](../README.md#getting-started) for database setup.
 
 ```bash
 uv sync --locked
 uv run uvicorn claimtrace.main:app --app-dir src --host 127.0.0.1 --port 8001
 ```
 
-From the repository root, with Java 21 and Maven installed, start Spring Boot.
+Export `OPENROUTER_API_KEY` and `TAVILY_API_KEY` in the shell where you run Spring. With Java 21 and Maven, start it from the repository root.
 
 ```bash
 mvn -f backend-java/pom.xml spring-boot:run
 ```
 
-Use the same PostgreSQL database for both processes. Spring defaults to `jdbc:postgresql://localhost:5432/claimtrace` as user `claimtrace`. Override it with `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD` when FastAPI's `DATABASE_URL` points somewhere else. If you set a custom `SESSION_COOKIE_NAME` for FastAPI, export it for Spring too. Use `CLAIMTRACE_FASTAPI_URL` when FastAPI listens on a different port.
+Use the same PostgreSQL database for both processes. Spring defaults to `jdbc:postgresql://localhost:5432/claimtrace` as user `claimtrace`. Set `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD` if FastAPI's `DATABASE_URL` points elsewhere. Export the same `SESSION_COOKIE_NAME` for both processes if you customized it. Use `CLAIMTRACE_FASTAPI_URL` when FastAPI listens on a different port.
 
-Start React as usual with `npm run dev` from `frontend/`. Open it at http://localhost:5173. The default `/api` proxy sends requests through Spring Boot.
+Run `npm run dev` from `frontend/` and open http://localhost:5173. Vite forwards `/api` to Spring Boot.
 
-## HTTP contract test
+## Testing against PostgreSQL
 
-Start both services against the same **disposable PostgreSQL database**. The test recreates the schema, seeds it through FastAPI with fake providers, compares Spring and FastAPI status codes and response bodies, and exercises login and correction through the proxy.
+Use a **disposable PostgreSQL database** because the test fixtures recreate the schema. The pipeline test starts its own Spring process with fake HTTP providers and an unavailable FastAPI upstream. It verifies verdict storage, rejection of unverifiable quotations, review, URL input and stop handling.
 
-From `backend/`, point `TEST_DATABASE_URL` at that disposable database and run:
+From the repository root, build the executable jar with Java 21.
+
+```bash
+mvn -f backend-java/pom.xml package
+```
+
+Then run the pipeline test from `backend/`.
+
+```bash
+TEST_DATABASE_URL=postgresql+psycopg://claimtrace@localhost:5432/claimtrace_contract \
+CLAIMTRACE_SPRING_JAR=../backend-java/target/claimtrace-0.1.0-SNAPSHOT.jar \
+uv run --locked pytest -q tests/api/test_spring_pipeline.py
+```
+
+For the HTTP contract comparison, start both backends against that same disposable database first. The fixture seeds checks through the Python implementation and compares how the two backends read them.
 
 ```bash
 TEST_DATABASE_URL=postgresql+psycopg://claimtrace@localhost:5432/claimtrace_contract \
