@@ -1,24 +1,28 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { FileSearch, ListChecks, PanelRightOpen } from 'lucide-react';
-import type { AssessmentRevision, CheckDetail, Claim } from '../../types/models';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, TriangleAlert } from 'lucide-react';
+import { config } from '../../config';
+import type { AssessmentRevision, ChatReference, CheckDetail, Claim, FollowUpTarget } from '../../types/models';
 import { checkService } from '../../services';
 import { verdictLabel } from '../../lib/format';
-import { CheckSummary } from './CheckSummary';
 import { ClaimCard } from './ClaimCard';
 import { EvidencePanel, type EvidenceState } from './EvidencePanel';
 import { CorrectionDialog } from './CorrectionDialog';
 import { RevisionDrawer } from './RevisionDrawer';
+import { t } from '../../lib/i18n';
+import { UncheckableResult } from './UncheckableResult';
+import { CheckSummary } from './CheckSummary';
 
 interface Props {
+  /** Goes up by one each time the chat asks to edit the result on screen. */
+  reviewRequest?: number;
+  onReplyToResult: (target: FollowUpTarget, reference: Omit<ChatReference, 'kind'>, modelId?: string) => void;
   check: CheckDetail;
   /** Re-fetches the check; resolves with the fresh detail or null on failure. */
   onReload: () => Promise<CheckDetail | null>;
 }
 
-type Pane = 'claims' | 'evidence';
-
-export function ResultsView({ check, onReload }: Props) {
+export function ResultsView({ check, onReload, reviewRequest = 0, onReplyToResult }: Props) {
   // The selected claim lives in the URL (?claim=2) so a view can be shared or bookmarked.
   const [params, setParams] = useSearchParams();
   const fromUrl = check.claims.find((claim) => String(claim.position) === params.get('claim'));
@@ -33,14 +37,16 @@ export function ResultsView({ check, onReload }: Props) {
     setParams(next, { replace: true });
   }
   const [evidenceByClaim, setEvidenceByClaim] = useState<Record<string, EvidenceState>>({});
-  const [active, setActive] = useState<{ evidenceId: string | null; request: number }>({ evidenceId: null, request: 0 });
-  const [pane, setPane] = useState<Pane>('claims');
-  const [evidenceOpen, setEvidenceOpen] = useState(true);
   const [dialog, setDialog] = useState<'review' | 'history' | null>(null);
   const [announcement, setAnnouncement] = useState('');
 
+  const claimsRef = useRef<HTMLElement>(null);
+
   const selected = check.claims.find((claim) => claim.id === selectedId) ?? check.claims[0] ?? null;
   const selectedEvidence = selected ? evidenceByClaim[selected.id] : undefined;
+  const failedJudges = (check.progress ?? []).filter((event) =>
+    event.task === 'judging' && event.status === 'failed' && event.claimPosition === selected?.position,
+  );
 
   const loadEvidence = useCallback(async (claimId: string) => {
     setEvidenceByClaim((prev) => ({ ...prev, [claimId]: { kind: 'loading' } }));
@@ -50,7 +56,7 @@ export function ResultsView({ check, onReload }: Props) {
     } catch {
       setEvidenceByClaim((prev) => ({
         ...prev,
-        [claimId]: { kind: 'error', message: 'Evidence could not be loaded.' },
+        [claimId]: { kind: 'error', message: t('Evidence could not be loaded.') },
       }));
     }
   }, []);
@@ -59,31 +65,19 @@ export function ResultsView({ check, onReload }: Props) {
     if (selected && !evidenceByClaim[selected.id]) void loadEvidence(selected.id);
   }, [selected, evidenceByClaim, loadEvidence]);
 
+  const handledReviewRequest = useRef(reviewRequest);
+  useEffect(() => {
+    if (handledReviewRequest.current === reviewRequest) return;
+    handledReviewRequest.current = reviewRequest;
+    setDialog('review');
+  }, [reviewRequest]);
+
   function selectClaim(claim: Claim) {
     setSelectedId(claim.id);
-    setActive((prev) => ({ evidenceId: null, request: prev.request }));
-    setEvidenceOpen(true);
-    // On narrow screens the detail replaces the list, so jump to it.
-    if (typeof window.matchMedia === 'function' && !window.matchMedia('(min-width: 1024px)').matches) {
-      setPane('evidence');
+    // After scrolling down to the sources, bring the newly selected claim back into view.
+    if (claimsRef.current && claimsRef.current.getBoundingClientRect().top < 0) {
+      claimsRef.current.scrollIntoView?.({ block: 'start' });
     }
-  }
-
-  function showCitation(claim: Claim, evidenceId: string) {
-    setSelectedId(claim.id);
-    setActive((prev) => ({ evidenceId, request: prev.request + 1 }));
-    setEvidenceOpen(true);
-    setPane('evidence');
-  }
-
-  function openEvidence() {
-    setEvidenceOpen(true);
-    setPane('evidence');
-  }
-
-  function closeEvidence() {
-    setEvidenceOpen(false);
-    setPane('claims');
   }
 
   function openDialog(claim: Claim, which: 'review' | 'history') {
@@ -94,7 +88,11 @@ export function ResultsView({ check, onReload }: Props) {
   async function handlePublished(revision: AssessmentRevision) {
     await onReload();
     setAnnouncement(
-      `Correction published as revision ${revision.version}. Claim ${selected?.position} is now ${verdictLabel[revision.verdict]}.`,
+      t('Correction published as revision {version}. Claim {position} is now {verdict}.', {
+        version: revision.version,
+        position: selected?.position ?? '',
+        verdict: verdictLabel[revision.verdict],
+      }),
     );
   }
 
@@ -103,96 +101,104 @@ export function ResultsView({ check, onReload }: Props) {
     return detail?.claims.find((claim) => claim.id === selected?.id) ?? null;
   }
 
-  if (check.claims.length === 0) {
-    return (
-      <div className="mx-auto max-w-6xl space-y-6 px-4 pb-16 pt-4 sm:px-6">
-        <CheckSummary check={check} />
-        <div className="panel p-8 text-center">
-          <h2 className="font-semibold tracking-tight text-xl text-ink">No claims found</h2>
-          <p className="mt-2 text-ink-soft">No checkable factual claims were extracted from this input.</p>
-          <Link to="/" className="btn-primary mt-5">
-            Start a new check
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  if (check.claims.length === 0) return <UncheckableResult check={check} />;
 
   const evidenceItems = selectedEvidence?.kind === 'ready' ? selectedEvidence.items : null;
-  const paneButton = (value: Pane) =>
-    `relative flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap py-3 text-sm transition-colors after:absolute after:inset-x-6 after:-bottom-px after:h-0.5 ${
-      pane === value ? 'font-medium text-ink after:bg-ink' : 'text-ink-muted hover:text-ink'
-    }`;
+
+  const selectedIndex = selected ? check.claims.indexOf(selected) : -1;
+  const previousClaim = check.claims[selectedIndex - 1];
+  const nextClaim = check.claims[selectedIndex + 1];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-20 pt-10 sm:px-8 sm:pt-14">
-      <CheckSummary check={check} />
+    <div className="mx-auto w-full max-w-[1240px] px-4 pb-10 pt-8 sm:px-8 sm:pt-10">
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
 
-      <div
-        className="sticky top-[62px] z-20 mt-8 flex border-b border-line bg-page lg:hidden"
-        role="group"
-        aria-label="Switch between claims and evidence"
-      >
-        <button type="button" className={paneButton('claims')} aria-pressed={pane === 'claims'} onClick={() => setPane('claims')}>
-          <ListChecks className="h-4 w-4 max-[380px]:hidden" aria-hidden="true" />
-          Claims ({check.claims.length})
-        </button>
-        <button
-          type="button"
-          className={paneButton('evidence')}
-          aria-pressed={pane === 'evidence'}
-          onClick={openEvidence}
-        >
-          <FileSearch className="h-4 w-4 max-[380px]:hidden" aria-hidden="true" />
-          Claim {selected?.position}
-        </button>
-      </div>
+      <section ref={claimsRef} aria-labelledby="claims-heading" className="scroll-mt-20">
+        <h2 id="claims-heading" className="sr-only">
+          {t('Claims')}
+        </h2>
+        <CheckSummary claims={check.claims} />
+        <ul className="flex flex-col sm:flex-row sm:flex-wrap sm:gap-x-7 sm:border-b sm:border-line">
+          {check.claims.map((claim, index) => (
+            <li
+              key={claim.id}
+              className="press-rise border-b border-line sm:border-b-0"
+              style={{ '--press-delay': `${index * 70}ms` } as CSSProperties}
+            >
+              <ClaimCard claim={claim} selected={claim.id === selected?.id} onSelect={() => selectClaim(claim)} />
+            </li>
+          ))}
+        </ul>
 
-      <div className={`mt-6 grid gap-10 lg:mt-12 ${evidenceOpen ? 'lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-0' : ''}`}>
-        <section aria-labelledby="claims-heading" className={`min-w-0 ${pane === 'claims' ? '' : 'hidden lg:block'}`}>
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <h2 id="claims-heading" className="text-sm font-medium text-ink">
-              Claims
-            </h2>
-            {!evidenceOpen && selected && (
-              <button type="button" className="btn-ghost hidden px-3 py-1.5 text-xs lg:inline-flex" onClick={openEvidence}>
-                <PanelRightOpen className="h-4 w-4" aria-hidden="true" />
-                Show evidence · claim {selected.position}
-              </button>
+        {selected && (
+          <div key={selected.id} className="press-rise mt-10">
+            {failedJudges.length > 0 && (
+              <ul aria-label={t('Unavailable judges')} className="mb-8 space-y-2.5 border-b border-line pb-5 text-[16px] text-ink-soft">
+                {failedJudges.map((event) => {
+                  const model = config.judges.options.find(({ name }) => name === event.modelName);
+                  return (
+                    <li key={event.id} className="flex items-start gap-2.5">
+                      <TriangleAlert className="mt-[3px] h-[18px] w-[18px] shrink-0 text-candy" aria-hidden="true" />
+                      <p className="min-w-0 leading-[1.5]">
+                        <span className="mr-2 inline-flex items-center gap-1.5 align-baseline">
+                          {model?.logo && <img src={model.logo} alt="" className="h-4 w-4 shrink-0 self-center object-contain" draggable={false} />}
+                          <strong
+                            className="model-name font-semibold"
+                            style={model ? { '--model-color': model.nameColor } as CSSProperties : undefined}
+                          >
+                            {event.modelName}
+                          </strong>
+                        </span>
+                        {t(event.summary ?? 'This model could not return a valid assessment.')}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
-          </div>
-          <ul className="divide-y divide-line border-y border-line">
-            {check.claims.map((claim) => (
-              <li key={claim.id}>
-                <ClaimCard claim={claim} selected={claim.id === selected?.id} onSelect={() => selectClaim(claim)} />
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        {evidenceOpen && (
-          <div className={`min-w-0 lg:ml-10 lg:border-l lg:border-line lg:pl-10 ${pane === 'evidence' ? '' : 'hidden lg:block'}`}>
-            <div className="lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pr-3">
-              {selected && (
-                <EvidencePanel
-                  claim={selected}
-                  evidence={selectedEvidence ?? { kind: 'loading' }}
-                  activeEvidenceId={active.evidenceId}
-                  focusRequest={active.request}
-                  onRetry={() => void loadEvidence(selected.id)}
-                  onCite={(evidenceId) => showCitation(selected, evidenceId)}
-                  onReview={() => openDialog(selected, 'review')}
-                  onShowHistory={() => openDialog(selected, 'history')}
-                  onClose={closeEvidence}
-                />
-              )}
-            </div>
+            <EvidencePanel
+              onReplyToResult={onReplyToResult}
+              claim={selected}
+              claimCount={check.claims.length}
+              evidence={selectedEvidence ?? { kind: 'loading' }}
+              onRetry={() => void loadEvidence(selected.id)}
+              onReview={() => openDialog(selected, 'review')}
+            />
           </div>
         )}
-      </div>
+
+        {(previousClaim || nextClaim) && (
+          <nav
+            aria-label={t('Move between claims')}
+            className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6"
+          >
+            {previousClaim ? (
+              <button
+                type="button"
+                onClick={() => selectClaim(previousClaim)}
+                className="press-lift relative inline-flex after:absolute after:inset-x-0 after:-inset-y-0.5 h-10 items-center gap-1.5 rounded-full border border-line bg-white px-4 text-sm font-medium text-ink-soft hover:border-line-strong hover:text-ink"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                {t('Previous claim')}
+              </button>
+            ) : (
+              <span />
+            )}
+            {nextClaim && (
+              <button
+                type="button"
+                onClick={() => selectClaim(nextClaim)}
+                className="press-lift relative inline-flex after:absolute after:inset-x-0 after:-inset-y-0.5 h-10 items-center gap-1.5 rounded-full bg-ink px-4 text-sm font-medium text-page hover:opacity-90"
+              >
+                {t('Next claim')}
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </nav>
+        )}
+      </section>
 
       {selected && (
         <>
@@ -205,12 +211,7 @@ export function ResultsView({ check, onReload }: Props) {
             onReloadLatest={reloadLatest}
             onShowHistory={() => setDialog('history')}
           />
-          <RevisionDrawer
-            open={dialog === 'history'}
-            claim={selected}
-            evidence={evidenceItems}
-            onClose={() => setDialog(null)}
-          />
+          <RevisionDrawer open={dialog === 'history'} claim={selected} evidence={evidenceItems} onClose={() => setDialog(null)} />
         </>
       )}
     </div>

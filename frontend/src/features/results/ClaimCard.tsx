@@ -1,5 +1,5 @@
-import { ChevronRight } from 'lucide-react';
 import type { Claim } from '../../types/models';
+import { judgesDisagree } from './JudgeComparison';
 import { VerdictIcon } from '../../components/Badges';
 
 interface Props {
@@ -8,32 +8,34 @@ interface Props {
   onSelect: () => void;
 }
 
-/** A claim in the list: verdict icon and claim text only. Details live in the panel beside it. */
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** A claim as a compact tab: its verdict icon and short topic. The full text is in the panel below. */
 export function ClaimCard({ claim, selected, onSelect }: Props) {
   const headingId = `claim-${claim.id}-heading`;
-  const verdict = claim.status === 'assessed' && claim.current ? claim.current.verdict : null;
+  const current = claim.status === 'assessed' ? claim.current : null;
+  const verdict = judgesDisagree(current?.judges) ? 'disagreement' : current?.verdict ?? null;
 
   return (
-    <article aria-labelledby={headingId} className="relative">
-      {selected && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-0.5 bg-ink" />}
+    <article aria-labelledby={headingId}>
       <button
         type="button"
         aria-pressed={selected}
         onClick={onSelect}
-        className={`group flex w-full items-start gap-3 px-4 py-4 text-left transition-colors ${
-          selected ? 'bg-zinc-50' : 'hover:bg-zinc-50/60'
+        title={claim.text}
+        className={`-mb-px flex min-h-11 w-full items-start gap-2 border-b-2 py-3 text-left text-[15px] font-medium leading-snug transition-colors sm:w-auto ${
+          selected ? 'border-indigo-700 text-ink' : 'border-transparent text-ink-muted hover:border-line-strong hover:text-ink'
         }`}
       >
-        <span className="mt-0.5">
-          <VerdictIcon verdict={verdict} />
+        <span className="mt-0.5 shrink-0">
+          <VerdictIcon verdict={verdict} className="h-4 w-4" />
         </span>
-        <h3 id={headingId} className={`flex-1 text-[15px] leading-snug ${selected ? 'text-ink' : 'text-ink-soft group-hover:text-ink'}`}>
+        <h3 id={headingId} className="sr-only">
           {claim.text}
         </h3>
-        <ChevronRight
-          className={`mt-0.5 h-4 w-4 shrink-0 transition-all ${selected ? 'text-ink' : 'text-ink-faint opacity-0 group-hover:opacity-100'}`}
-          aria-hidden="true"
-        />
+        <span aria-hidden={claim.topic ? true : undefined}>{claim.topic ? capitalize(claim.topic) : claim.text}</span>
       </button>
     </article>
   );

@@ -1,34 +1,36 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { readItem, writeItem } from './storage';
 
-export type Theme = 'light' | 'dark';
+export type Theme = 'light' | 'dark' | 'system';
 
-// Keep in sync with the pre-paint script in index.html.
-export const THEME_STORAGE_KEY = 'claimtrace.theme';
-export const DEFAULT_THEME: Theme = 'dark';
+const storageKey = 'claimtrace.theme';
+const deviceTheme = window.matchMedia?.('(prefers-color-scheme: dark)');
+const savedTheme = readItem(storageKey);
+let theme: Theme = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'system';
+const listeners = new Set<() => void>();
 
-function storedTheme(): Theme | null {
-  const value = readItem(THEME_STORAGE_KEY);
-  return value === 'light' || value === 'dark' ? value : null;
+function applyTheme() {
+  const dark = theme === 'dark' || (theme === 'system' && deviceTheme?.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#141718' : '#f7f8f5');
 }
 
-export function applyTheme(theme: Theme): void {
-  document.documentElement.classList.toggle('dark', theme === 'dark');
+applyTheme();
+deviceTheme?.addEventListener('change', applyTheme);
+
+export function setTheme(next: Theme) {
+  if (next === theme) return;
+  theme = next;
+  writeItem(storageKey, next);
+  applyTheme();
+  listeners.forEach((listener) => listener());
 }
 
-/** Current theme plus a toggle. Dark by default; the user's choice is saved and used on every visit. */
-export function useTheme(): [Theme, () => void] {
-  const [theme, setTheme] = useState<Theme>(() => storedTheme() ?? DEFAULT_THEME);
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
 
-  useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
-
-  function toggle() {
-    const next: Theme = theme === 'dark' ? 'light' : 'dark';
-    writeItem(THEME_STORAGE_KEY, next);
-    setTheme(next);
-  }
-
-  return [theme, toggle];
+export function useTheme() {
+  return useSyncExternalStore(subscribe, () => theme);
 }

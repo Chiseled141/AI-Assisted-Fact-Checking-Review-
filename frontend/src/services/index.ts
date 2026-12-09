@@ -1,11 +1,8 @@
-// The single place the UI gets its data from.
-// To use the Spring Boot API, implement CheckService with fetch calls
-// (see README) and export that implementation here instead.
+// Every check, result, correction and history entry comes from the FastAPI backend.
 
 import type { CheckService } from './contract';
-import { mockCheckService } from './mock/mockCheckService';
+import { httpCheckService } from './httpCheckService';
 
-export const checkService: CheckService = mockCheckService;
+export const checkService: CheckService = httpCheckService;
 
-export type { CheckService, PublishCorrectionResult } from './contract';
 export { NotFoundError, ValidationError, VersionConflictError } from './errors';

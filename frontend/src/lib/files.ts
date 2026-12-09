@@ -1,5 +1,6 @@
 import type { SubmittedFile } from '../types/models';
 import { validateFile, validateFileText } from './validation';
+import { t } from './i18n';
 
 function readFileText(file: File): Promise<string> {
   if (typeof file.text === 'function') return file.text();
@@ -12,7 +13,7 @@ function readFileText(file: File): Promise<string> {
 }
 
 /**
- * Validates and reads picked files in the browser. Nothing is uploaded.
+ * Validates and reads picked files in the browser. Their text is included when the check is submitted.
  * Returns the files that were accepted plus one message per rejected file.
  */
 export async function readTextFiles(
@@ -34,7 +35,7 @@ export async function readTextFiles(
       if (textError) errors.push(textError);
       else added.push({ name: file.name, size: file.size, text });
     } catch {
-      errors.push(`“${file.name}” could not be read.`);
+      errors.push(t('“{name}” could not be read.', { name: file.name }));
     }
   }
   return { added, errors };

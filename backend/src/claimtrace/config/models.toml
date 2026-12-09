@@ -1,0 +1,15 @@
+# OpenRouter models. IDs from https://openrouter.ai/models, checked on 2026-11-02.
+# Each call requests exactly the model named here; there is no fallback to another model.
+# Restart the backend after editing. The judge models a reader can pick are in `data/judges.json`.
+
+[openrouter]
+base_url = "https://openrouter.ai/api/v1"
+timeout_seconds = 45
+
+[roles]
+# Splits the input into claims and asks for charts.
+extraction = "anthropic/claude-haiku-5.5"
+# Turns a question into a claim, reviews claims before searching, searches with Tavily, chooses each claim's sources, and reads figures for charts.
+research = "anthropic/claude-haiku-5.5"
+# Answers follow-up questions about a finished check, from its saved sources only.
+followup = "anthropic/claude-haiku-5.5"

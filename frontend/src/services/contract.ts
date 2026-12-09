@@ -1,17 +1,20 @@
-// Frontend service contract. The mock implementation satisfies it today;
-// an HTTP implementation calling the Spring Boot API can replace it later.
-// These are proposals, not a fixed backend specification.
+// Frontend contract for the FastAPI backend.
 
 import type {
   AssessmentRevision,
+  ChatMessage,
   Check,
+  EarlierChecks,
   CheckDetail,
+  FollowUpTarget,
   Claim,
   CorrectionRequest,
   CreateCheckInput,
+  ReviewAnswer,
   EvidenceSnapshot,
   ListChecksParams,
   Page,
+  SubmittedFile,
 } from '../types/models';
 
 export interface PublishCorrectionResult {
@@ -20,19 +23,30 @@ export interface PublishCorrectionResult {
 }
 
 export interface CheckService {
-  /** Suggested: POST /api/checks → 202 Check + status location (multipart when files are attached) */
+  /** POST /api/check → 202 Check. File contents are included as text in the JSON body. */
   createCheck(input: CreateCheckInput): Promise<Check>;
-  /** Suggested: GET /api/checks/{id} → CheckDetail (claims empty until completed) */
+  /** GET /api/check/{id} → CheckDetail, including claims saved so far. */
   getCheck(id: string): Promise<CheckDetail>;
-  /** Suggested: GET /api/checks?query=&status=&page= → Page<Check> */
-  listChecks(params?: ListChecksParams): Promise<Page<Check>>;
-  /** Suggested: GET /api/claims/{id}/evidence → EvidenceSnapshot[] */
+  suggestCheckInputs(id: string): Promise<{ suggestions: string[] }>;
+  /** GET /api/checks?query=&status=&page= → Page<Check> */
+  listChecks(params?: ListChecksParams, options?: { redirectOnUnauthorized?: boolean; signal?: AbortSignal }): Promise<Page<Check>>;
+  /** GET /api/claims/{id}/evidence → EvidenceSnapshot[] */
   getClaimEvidence(claimId: string): Promise<EvidenceSnapshot[]>;
-  /** Suggested: GET /api/claims/{id}/revisions → AssessmentRevision[] (oldest first) */
+  /** GET /api/claims/{id}/revisions → AssessmentRevision[] (oldest first) */
   getClaimRevisions(claimId: string): Promise<AssessmentRevision[]>;
   /**
-   * Suggested: POST /api/claims/{id}/corrections with `expectedVersion`.
+   * POST /api/claims/{id}/corrections with `expectedVersion`.
    * The server must reject a stale version with 409 Conflict (→ VersionConflictError).
    */
   publishCorrection(claimId: string, request: CorrectionRequest): Promise<PublishCorrectionResult>;
+  /** POST /api/check/{id}/messages → 201 ChatMessage. A paid model call, answered with saved context and optional web search. */
+  askFollowUp(checkId: string, question: string, files?: SubmittedFile[], modelId?: string, replyToId?: string, target?: FollowUpTarget): Promise<ChatMessage>;
+  /** POST /api/check/{id}/stop → the check ends now, and the running pipeline at its next step. */
+  stopCheck(checkId: string): Promise<unknown>;
+  /** POST /api/check/{id}/review → the reader's answer to what the check asked, and the check goes on. */
+  answerReview(checkId: string, answer: ReviewAnswer): Promise<unknown>;
+  /** DELETE /api/check/{id} → the check and everything saved under it are gone. A running check is refused. */
+  deleteCheck(checkId: string): Promise<unknown>;
+  /** POST /api/checks/similar → earlier checks of the same claim or link. Reads the database; no model is called. */
+  findEarlier(input: { text?: string; url?: string }, signal?: AbortSignal): Promise<EarlierChecks>;
 }

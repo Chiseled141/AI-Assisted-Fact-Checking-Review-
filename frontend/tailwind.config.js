@@ -1,19 +1,21 @@
 /** @type {import('tailwindcss').Config} */
 
-// Colors resolve to CSS variables (see src/index.css) so one set of class names
-// works in both themes; `.dark` on <html> swaps the variable values.
+// Colors resolve to CSS variables (see src/index.css).
 const v = (name) => `rgb(var(--${name}) / <alpha-value>)`;
 const shades = (palette, keys) => Object.fromEntries(keys.map((k) => [k, v(`${palette}-${k}`)]));
 
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
-  darkMode: 'class',
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Geist"', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
-        display: ['"Geist"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        mono: ['"Geist Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+        sans: ['"Schibsted Grotesk"', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+        wordmark: ['"Space Grotesk"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        logo: ['"Space Grotesk"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+      },
+      // Ground-style weight ladder: book text, strong labels, extrabold headlines.
+      fontWeight: {
+        strong: '680',
       },
       colors: {
         white: v('surface'),
@@ -30,11 +32,13 @@ export default {
         zinc: shades('zinc', [50, 100, 200, 300, 600, 700]),
         emerald: shades('emerald', [50, 200, 700, 800, 900]),
         rose: shades('rose', [50, 200, 400, 600, 700, 800, 900]),
-        amber: shades('amber', [50, 200, 300, 700, 800, 900, 950]),
+        amber: shades('amber', [50, 200, 300, 400, 700, 800, 900, 950]),
+        slate: shades('slate', [50, 100, 300, 600, 700]),
+        indigo: shades('indigo', [50, 100, 200, 600, 700, 900]),
+        orange: shades('orange', [50, 200, 800]),
       },
       boxShadow: {
-        selected: 'inset 3px 0 0 rgb(var(--brand-500))',
-        dialog: '0 24px 48px -16px rgba(0,0,0,0.25)',
+        dialog: '0 24px 80px -24px rgba(0,0,0,0.45)',
       },
     },
   },
